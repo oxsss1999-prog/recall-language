@@ -326,3 +326,8 @@ html,body{overflow-anchor:none}
 .pv td.pv-hint{color:var(--mark);font-weight:400;width:22%}
 .listen-pinyin{font-size:18px;color:var(--mark);min-height:1.5em;margin:-4px 0 10px}
 .sum-hint{font-weight:400;color:var(--mark);font-size:12px}
+
+/* words mode */
+.word-hanzi{font-size:clamp(34px,8vw,52px);line-height:1.25}
+.word-pinyin{font:500 22px/1.4 var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.word-meaning{font-size:18px;margin:8px 0 20px;white-space:pre-wrap;overflow-wrap:anywhere}
