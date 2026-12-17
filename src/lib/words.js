@@ -1,15 +1,23 @@
 /*
- * Words mode: learn a word as a triple (hanzi, pinyin, meaning).
- * Each card keeps its own level `ws`, separate from Learn mode's `s`:
- *   0 new            → look at all three, then hanzi → meaning
- *   1 knows meaning  → hanzi → pinyin (choices include wrong tones)
- *   2 knows reading  → meaning → type the pinyin
- *   3 mastered
- * A wrong answer drops the card back to 0.
+ * Chinese mode: a word is a triple (hanzi, pinyin, meaning).
+ * One cycle shows one of the three as the clue and asks for the other two,
+ * in random order: 3 clues x 2 orders = 6 combinations.
+ * Card fields, separate from Learn mode's `s`:
+ *   ws  0 not yet, 1 one clean cycle, 2 mastered (two clean cycles)
+ *   wp  clue used last time, so the next cycle starts from another one
+ * A cycle with any wrong answer puts the card back to 0.
  */
 import { hidePinyin, pinyinOf, shuffle } from './learn';
 
-export const DONE = 3;
+export const DONE = 2;
+export const FIELDS = ['hanzi', 'pinyin', 'meaning'];
+export const LABEL = { hanzi: '단어', pinyin: '병음', meaning: '뜻' };
+
+/** { clue, asks: [first, second] } for a new cycle. */
+export function planCycle(lastClue) {
+  const [clue] = shuffle(FIELDS.filter(x => x !== lastClue));
+  return { clue, asks: shuffle(FIELDS.filter(x => x !== clue)) };
+}
 
 const HAN_RUN = /[\u3400-\u9FFF\uF900-\uFAFF\u3000-\u303F\uFF01-\uFF1F]+/g;
 const HAN = /[\u3400-\u9FFF\uF900-\uFAFF]/;
@@ -76,12 +84,15 @@ const unique = (right, list, key) => {
   return list.filter(x => { const k = key(x); if (!k || seen.has(k)) return false; seen.add(k); return true; });
 };
 
-/** Four (or fewer) choices for a 'meaning' or 'pinyin' question. */
-export function choicesFor(kind, card, cards) {
+/** Four (or fewer) choices for the `kind` field, given that `clue` is on screen. */
+export function choicesFor(kind, clue, card, cards) {
   const word = wordOf(card);
   const right = word[kind];
-  const others = shuffle(cards.filter(k => k.id !== card.id)).map(wordOf).filter(Boolean).map(w => w[kind]);
   const same = x => String(x).toLowerCase().replace(/[\s.,!?。，！？'’]/g, '');
+  // A word that shares the clue (e.g. 他 and 她 are both "tā") would also be a right answer.
+  const others = shuffle(cards.filter(k => k.id !== card.id)).map(wordOf)
+    .filter(w => w && same(w[clue]) !== same(word[clue]))
+    .map(w => w[kind]);
   // For pinyin, up to two choices differ only by tone; the rest come from other words.
   const tones = kind === 'pinyin' ? shuffle(toneVariants(right)).slice(0, 2) : [];
   let wrong = unique(right, [...tones, ...others], same);
@@ -94,11 +105,4 @@ export function pickRound(cards, size, random) {
   const order = random ? shuffle : x => x;
   const pool = cards.filter(k => wordOf(k) && (k.ws || 0) < DONE);
   return order(pool.filter(k => k.ws > 0)).concat(order(pool.filter(k => !k.ws))).slice(0, size).map(k => k.id);
-}
-
-export function stepFor(card, cards) {
-  const level = card.ws || 0;
-  if (level === 0) return { kind: 'intro', cardId: card.id };
-  if (level === 1) return { kind: 'pinyin', cardId: card.id, options: choicesFor('pinyin', card, cards) };
-  return { kind: 'type', cardId: card.id };
 }
