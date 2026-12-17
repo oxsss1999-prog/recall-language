@@ -61,7 +61,8 @@ export default function Words({ set: initial, uid, go, toast }) {
   useEffect(() => () => { stop(); flushRef.current(); }, []);
   useEffect(() => { if (!s.step) { flushRef.current(); if (s.asked && soundOn) sfx.fanfare(); } }, [s.step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Audio gives the reading away, so it plays only once the pinyin is on screen.
+  // Autoplay would give the reading away, so it waits until the pinyin is on screen.
+  // The speaker button and its shortcut always work.
   const step = s.step;
   const solved = step ? step.asks.slice(0, s.fb ? step.i + 1 : step.i) : [];
   const shown = step ? [step.clue, ...solved] : [];
@@ -105,14 +106,16 @@ export default function Words({ set: initial, uid, go, toast }) {
   };
 
   const live = useRef();
-  live.current = { s, word, grade, next, audible };
+  live.current = { s, word, grade, next };
   useEffect(() => {
     const onKey = e => {
       if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-      const { s, word, grade, next, audible } = live.current;
-      const action = actionFor(e.key);
+      const { s, word, grade, next } = live.current;
+      // With the Korean keyboard on, S arrives as "ㄴ": fall back to the physical key.
+      const hangul = /^[ㄱ-ㅎㅏ-ㅣ]$/.test(e.key) && e.code.startsWith('Key');
+      const action = actionFor(hangul ? e.code.slice(3) : e.key);
       if (!action || !s.step) return;
-      if (action === 'listen' && word && audible) { e.preventDefault(); speak(word.hanzi); return; }
+      if (action === 'listen' && word) { e.preventDefault(); speak(word.hanzi); return; }
       if (action === 'next' && s.fb) { e.preventDefault(); next(); return; }
       if (!s.fb && s.step.options) {
         const i = ['opt1', 'opt2', 'opt3', 'opt4'].indexOf(action);
@@ -180,7 +183,7 @@ export default function Words({ set: initial, uid, go, toast }) {
               {view(step.clue, 'clue')}
               {step.i === 1 && <div className="solved"><small>{LABEL[step.asks[0]]}</small>{view(step.asks[0], 'answered')}</div>}
             </div>
-            {audible && <Speak text={word.hanzi} size="lg" />}
+            <Speak text={word.hanzi} size="lg" />
           </div>
 
           {step.options && (
@@ -231,6 +234,10 @@ export default function Words({ set: initial, uid, go, toast }) {
           <label className="switch"><input type="checkbox" checked={o.shuffle} onChange={e => setOpt({ shuffle: e.target.checked })} /> Shuffle new words</label>
           <label className="switch"><input type="checkbox" checked={o.autoplay} onChange={e => setOpt({ autoplay: e.target.checked })} /> Auto-play audio</label>
         </div>
+        <span className="hint">
+          {step?.options && !s.fb && <><kbd>{keyLabel(prefs.keys.opt1)}</kbd><kbd>{keyLabel(prefs.keys.opt2)}</kbd><kbd>{keyLabel(prefs.keys.opt3)}</kbd><kbd>{keyLabel(prefs.keys.opt4)}</kbd> answer · </>}
+          <kbd>{keyLabel(prefs.keys.listen)}</kbd> listen{s.fb && <> · <kbd>{keyLabel(prefs.keys.next)}</kbd> continue</>}
+        </span>
         {skipped > 0 && <span className="hint">{skipped} card{skipped > 1 ? 's' : ''} skipped (no pinyin or characters)</span>}
       </div>
     </>
